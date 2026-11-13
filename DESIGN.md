@@ -35,6 +35,14 @@ One page that every app built on this kit follows. If a rule here and a screen d
 - **Status colours are never reused for a series.**
 - **Recessive frame.** Grid lines are thin and dashed, axes quiet, labels in the text colours. The data is the loudest thing in the chart.
 - **A reading under the pointer is named**: its value, its date, and what it is.
+- **Counts start at zero.** Bars are drawn from zero, and a period with nothing in it is an empty slot, not a missing one.
+
+## Maps
+
+- **North up, in true proportions.** A line joins positions as they were recorded and breaks where there is a pause; nothing is snapped to a road.
+- **The street map is a choice.** It is off until a person switches it on, the images come through the app's own server, and the OpenStreetMap credit is shown on every map that uses them.
+- **Heat counts passes.** A spot's colour is how many separate times it was passed, on a ramp chosen for each theme (`--map-heat`), with a key beside the map.
+- **A scroll moves the page.** A map zooms on a pinch, on its buttons, or on a scroll with ⌘ or Ctrl held, and says so.
 
 ## Tables
 
@@ -51,7 +59,7 @@ One page that every app built on this kit follows. If a rule here and a screen d
 
 ## What belongs where
 
-- **In the kit:** anything two apps would both need and that knows nothing of an app's subject: tokens, the shell, controls, surfaces, charts, the table browser, the server core.
+- **In the kit:** anything two apps would both need and that knows nothing of an app's subject: tokens, the shell, controls, surfaces, charts, maps, the table browser, the server core.
 - **In an app:** its brand, its sections, its routes and screens, and the roles and components of its own subject.
 - An app pins the kit at a version. It changes only when the app moves to a newer one.
 

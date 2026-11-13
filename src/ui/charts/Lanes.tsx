@@ -28,7 +28,14 @@ interface Props {
   onHighlight?: (span: LaneSpan | null) => void;
   onZoom: (from: number, to: number) => void;
   onRemove: (id: string) => void;
+  /** What one value of a series stands for. Left out, a value is one day. For weeks, months or years each value sits at the first day of its period,
+   *  no running average is drawn, and the value under the pointer is the one for the period the pointer is in. */
+  period?: LanePeriod;
 }
+/** The length of time one value covers. */
+export type LanePeriod = 'day' | 'week' | 'month' | 'year';
+const PERIODS: Record<Exclude<LanePeriod, 'day'>, { days: number; word: string }> = { week: { days: 7, word: 'weekly' }, month: { days: 31, word: 'monthly' }, year: { days: 366, word: 'yearly' } };
+const coarse = (period?: LanePeriod) => (period && period !== 'day' ? PERIODS[period] : null);
 
 interface Lane { s: Series; color: string; raw: Pt[]; line: Pt[]; h: number; smooth: number }
 
@@ -45,10 +52,10 @@ export function Lanes(p: Props) {
     const raw = toPoints(s).filter(q => q.t >= p.from - 40 * DAY && q.t <= p.to + 40 * DAY);
     // sparse measures (a reading every few days or less) are shown as they are, not averaged
     const gap = medianGap(raw);
-    const smooth = s.kind === 'daily' && p.smoothing > 1 && gap * 2.5 <= p.smoothing ? p.smoothing : 1;
+    const smooth = s.kind === 'daily' && !coarse(p.period) && p.smoothing > 1 && gap * 2.5 <= p.smoothing ? p.smoothing : 1;
     const line = smooth > 1 ? rolling(raw, smooth, Math.max(2, Math.floor(smooth / (3 * Math.max(1, gap))))) : raw;
     return { s, color: p.colors[s.id] ?? 'var(--s1)', raw, line, h: s.kind === 'points' ? 126 : 156, smooth };
-  }), [p.series, p.colors, p.from, p.to, p.smoothing]);
+  }), [p.series, p.colors, p.from, p.to, p.smoothing, p.period]);
 
   const toT = (clientX: number, el: Element) => {
     const r = el.getBoundingClientRect();
@@ -83,17 +90,18 @@ export function Lanes(p: Props) {
   return (
     <div ref={ref} style={{ position: 'relative', userSelect: drag ? 'none' : undefined }}>
       {w > 0 && p.spans && <SpanRowsView rows={p.spans} x={x} pw={pw} from={p.from} to={p.to} today={p.today} highlight={highlight} onHighlight={p.onHighlight ?? (() => {})} handlers={handlers} overlays={overlays} />}
-      {w > 0 && lanes.map(l => <LaneView key={l.s.id} lane={l} x={x} pw={pw} smoothing={l.smooth} showRange={p.showRange} from={p.from} to={p.to} handlers={handlers} overlays={overlays} onRemove={p.onRemove} />)}
+      {w > 0 && lanes.map(l => <LaneView key={l.s.id} lane={l} x={x} pw={pw} smoothing={l.smooth} showRange={p.showRange} from={p.from} to={p.to} handlers={handlers} overlays={overlays} onRemove={p.onRemove} period={p.period} />)}
       {w > 0 && lanes.length > 0 && <XAxis x={x} from={p.from} to={p.to} pw={pw} />}
-      {hover && !drag && lanes.length > 0 && <Tooltip at={hover} lanes={lanes} />}
+      {hover && !drag && lanes.length > 0 && <Tooltip at={hover} lanes={lanes} period={p.period} />}
     </div>
   );
 }
 
-function LaneView({ lane, x, pw, smoothing, showRange, from, to, handlers, overlays, onRemove }: {
+function LaneView({ lane, x, pw, smoothing, showRange, from, to, handlers, overlays, onRemove, period }: {
   lane: Lane; x: ReturnType<typeof scaleUtc<number, number>>; pw: number; smoothing: number; showRange: boolean; from: number; to: number;
-  handlers: (el: () => Element | null) => object; overlays: (h: number) => React.ReactNode; onRemove: (id: string) => void;
+  handlers: (el: () => Element | null) => object; overlays: (h: number) => React.ReactNode; onRemove: (id: string) => void; period?: LanePeriod;
 }) {
+  const every = coarse(period);
   const { s, color, raw, line, h } = lane;
   const svgRef = useRef<SVGRectElement>(null);
   const clip = useId().replace(/:/g, '');
@@ -116,7 +124,8 @@ function LaneView({ lane, x, pw, smoothing, showRange, from, to, handlers, overl
   const tickDec = step >= 1 ? 0 : step >= 0.1 ? 1 : 2;
   // the daily line stops where readings are missing for longer than a few times their usual spacing.
   // An average is already taken over its window of days, so its line only stops where a gap is longer than that window.
-  const dayGap = Math.max(3, Math.min(14, medianGap(vis) * 3.5));
+  // values that each stand for a week, a month or a year are joined unless a whole period between them is missing
+  const dayGap = every ? every.days * 1.6 : Math.max(3, Math.min(14, medianGap(vis) * 3.5));
   const gap = isPts ? 100000 : smoothing > 1 ? Math.max(dayGap, smoothing) : dayGap;
   // straight segments from value to value: nothing is drawn that was not measured or averaged from measurements
   const mk = d3line<Pt>().x(q => x(q.t)).y(q => y(q.v)).curve(curveLinear);
@@ -131,7 +140,7 @@ function LaneView({ lane, x, pw, smoothing, showRange, from, to, handlers, overl
     <div className="lane">
       <div className="lane-head" style={{ padding: `0 ${GR}px 4px ${GL}px` }} title={s.source}>
         <span className="lane-title"><i className="swatch" style={{ background: color }} /><b>{s.label}</b>
-          <span className="muted small">{s.unit}{isPts ? ` · ${vis.length} result${vis.length === 1 ? '' : 's'}${flagged ? ` · ${flagged} out of range` : ''}` : smoothing > 1 ? ` · daily, with ${smoothing}-day average` : ' · daily'}</span></span>
+          <span className="muted small">{s.unit}{isPts ? ` · ${vis.length} result${vis.length === 1 ? '' : 's'}${flagged ? ` · ${flagged} out of range` : ''}` : smoothing > 1 ? ` · daily, with ${smoothing}-day average` : ` · ${every ? every.word : 'daily'}`}</span></span>
         {vis.length > 0 && (
           <span className="lane-stats">
             <span>Latest<b>{fmtNum(vis[vis.length - 1].v, s.decimals)}</b></span>
@@ -201,8 +210,33 @@ function XAxis({ x, from, to, pw }: { x: ReturnType<typeof scaleUtc<number, numb
   );
 }
 
-function Tooltip({ at, lanes }: { at: { t: number; cx: number; cy: number }; lanes: Lane[] }) {
+/** The first day of the week (a Monday), month or year a moment falls in, at noon like every other date here. */
+function periodStart(ms: number, period: Exclude<LanePeriod, 'day'>): number {
+  const d = new Date(ms);
+  if (period === 'year') return Date.UTC(d.getUTCFullYear(), 0, 1, 12);
+  if (period === 'month') return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1, 12);
+  return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - ((d.getUTCDay() + 6) % 7), 12);
+}
+
+function Tooltip({ at, lanes, period }: { at: { t: number; cx: number; cy: number }; lanes: Lane[]; period?: LanePeriod }) {
   const day = Math.round((at.t - 12 * 3600e3) / DAY) * DAY + 12 * 3600e3;
+  if (period && period !== 'day') {
+    // the value for the period the pointer is in: the one that starts on that period's first day
+    const start = periodStart(day, period), name = period === 'year' ? iso(start).slice(0, 4) : period === 'month' ? fmtDate(start).replace(/^\d+ /, '') : `Week of ${fmtDate(start)}`;
+    const found = lanes.map(l => ({ l, q: l.raw.find(r => Math.abs(r.t - start) < DAY / 2) }));
+    return (
+      <div className="tip" style={{ left: at.cx + 16 + 300 > innerWidth ? at.cx - 316 : at.cx + 16, top: Math.min(at.cy + 12, innerHeight - 40 - found.length * 22) }}>
+        <div className="t-date">{name}</div>
+        {found.map(({ l, q }) => (
+          <div className="t-row" key={l.s.id}>
+            <span className="key" style={{ background: l.color }} />
+            <b>{q ? fmtNum(q.v, l.s.decimals) : '–'} <small style={{ fontWeight: 500, color: 'var(--text-3)' }}>{l.s.unit}</small></b>
+            <span title={l.s.label}>{l.s.label}{q ? '' : ` · nothing this ${period}`}</span>
+          </div>
+        ))}
+      </div>
+    );
+  }
   const rows = lanes.map(l => {
     if (l.s.kind === 'points') {
       const q = nearest(l.raw, day, 31 * DAY);

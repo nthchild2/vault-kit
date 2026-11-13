@@ -5,7 +5,14 @@ export { Shell, ThemeButton, SearchField, useTheme, type Brand, type NavGroup, t
 export { StatTile, PERIODS, type Period, type Look, type TileRange } from './StatTile.tsx';
 export { DataBrowser } from './DataBrowser.tsx';
 export { MiniChart, TraceChart, readings, type MiniPoint } from './charts/readings.tsx';
-export { Lanes, type LaneSpan, type LaneEvent, type SpanRows } from './charts/Lanes.tsx';
+export { Lanes, type LaneSpan, type LaneEvent, type SpanRows, type LanePeriod } from './charts/Lanes.tsx';
+export { PeriodBars, type BarSeries, type BarPeriod } from './charts/PeriodBars.tsx';
+export { YearGrid } from './charts/YearGrid.tsx';
+export { RankList, type RankRow } from './RankList.tsx';
+export { HeatMap, HeatKey, heatPos, type HeatMapProps, type GeoLine, type GeoPoint, type MapMark, type MapSpot } from './map/HeatMap.tsx';
+export { PathMap, type PathMapProps, type MapPath, type MapPoint, type PathMark } from './map/PathMap.tsx';
+export { useStreets, StreetsButton, MapCredit, tileLayer, localTiles, type TileUrl } from './map/streets.tsx';
+export { mercX, mercY, latOf, lngOf, metresPerPixel, fitBox, boxOf, niceLength, lengthText, WORLD_M, type GeoBox, type MapView } from './map/geo.ts';
 export { timeTicks } from './charts/axis.ts';
 export { useWidth } from './charts/useWidth.ts';
 export { DAY, t, iso, fmtDate, fmtMonth, fmtShort, fmtNum, fmtCompact, ago, SLOTS } from './lib/format.ts';

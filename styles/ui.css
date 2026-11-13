@@ -299,3 +299,77 @@ details summary { cursor: pointer; color: var(--brand-text); font-size: 14px; fo
   .data-head > :nth-child(n+3), .data-row > :nth-child(n+3) { display: none; }
   .datatable { max-height: none; }
 }
+
+/* ── bars per period ── */
+.bars .legend { margin-bottom: 10px; }
+.bars-over { fill: var(--fill); }
+
+/* ── a year as a grid of days: five tints of one colour, and the fill for a day with nothing ── */
+.yeargrid-scroll { overflow-x: auto; padding-bottom: 2px; }
+.yeargrid svg { outline: none; }
+.yeargrid svg:focus-visible { outline: 2px solid var(--brand); outline-offset: 4px; border-radius: 6px; }
+.yeargrid .l0 { fill: var(--fill-2); background: var(--fill-2); }
+.yeargrid .l1, .tip .l1 { fill: color-mix(in srgb, var(--c) 24%, var(--card-solid)); background: color-mix(in srgb, var(--c) 24%, var(--card-solid)); }
+.yeargrid .l2, .tip .l2 { fill: color-mix(in srgb, var(--c) 44%, var(--card-solid)); background: color-mix(in srgb, var(--c) 44%, var(--card-solid)); }
+.yeargrid .l3, .tip .l3 { fill: color-mix(in srgb, var(--c) 64%, var(--card-solid)); background: color-mix(in srgb, var(--c) 64%, var(--card-solid)); }
+.yeargrid .l4, .tip .l4 { fill: color-mix(in srgb, var(--c) 82%, var(--card-solid)); background: color-mix(in srgb, var(--c) 82%, var(--card-solid)); }
+.yeargrid .l5, .tip .l5 { fill: var(--c); background: var(--c); }
+.tip .l0 { background: var(--fill-2); }
+.yeargrid rect:hover, .yeargrid rect.on { stroke: var(--text); stroke-width: 1.5; }
+.yeargrid-key { margin-top: 12px; }
+.yeargrid-steps { gap: 3px !important; }
+.yeargrid-steps .swatch { width: 13px; height: 13px; }
+
+/* ── ranked list ── */
+.rank { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(110px, 300px) minmax(0, 1fr); gap: 8px 14px; align-items: center; font-size: 13.5px; }
+.rank li { display: contents; }
+.rank-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-2); text-align: right; }
+.rank-track { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.rank-track i { height: 12px; border-radius: 3px 6px 6px 3px; min-width: 2px; background: var(--c); flex: none; }
+.rank-track b { font-weight: 600; font-variant-numeric: tabular-nums; font-size: 12.5px; white-space: nowrap; }
+@media (max-width: 560px) { .rank { grid-template-columns: minmax(84px, 42%) minmax(0, 1fr); gap: 7px 10px; } }
+
+/* ── maps: the frame, the street map under it, and what sits on top ── */
+.map-frame { position: relative; border-radius: 20px; background: var(--fill); overflow: hidden; }
+.map-frame canvas { position: relative; display: block; width: 100%; cursor: grab; touch-action: none; outline-offset: -3px; }
+.map-frame canvas.drag, .map-frame.drag { cursor: grabbing; }
+.map-frame.pannable { cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+.map-tiles { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.map-tiles img { position: absolute; display: block; max-width: none; }
+/* greyed, for a map whose own colours carry the meaning */
+.map-tiles.quiet { filter: grayscale(0.8) contrast(0.92) brightness(1.03); }
+/* the map images are drawn for a light page; on the dark theme they are turned dark and calmed, keeping water blue and parks green */
+:root[data-theme="dark"] .map-tiles { filter: invert(1) hue-rotate(180deg) brightness(0.92) contrast(0.88) saturate(0.7); }
+:root[data-theme="dark"] .map-tiles.quiet { filter: invert(1) hue-rotate(180deg) brightness(0.92) contrast(0.88) saturate(0.3); }
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) .map-tiles { filter: invert(1) hue-rotate(180deg) brightness(0.92) contrast(0.88) saturate(0.7); }
+  :root:where(:not([data-theme="light"])) .map-tiles.quiet { filter: invert(1) hue-rotate(180deg) brightness(0.92) contrast(0.88) saturate(0.3); }
+}
+.map-paths { position: absolute; inset: 0; display: block; }
+.map-paths g { outline: none; }
+.map-paths .under { fill: none; stroke: var(--card-solid); stroke-width: 6; stroke-linejoin: round; stroke-linecap: round; }
+.map-paths .line { fill: none; stroke: currentColor; stroke-linejoin: round; stroke-linecap: round; }
+.map-paths .start { fill: currentColor; stroke: var(--card-solid); stroke-width: 2; }
+.map-paths .hit { fill: none; stroke: transparent; stroke-width: 16; pointer-events: stroke; }
+.map-paths g:focus-visible .line { stroke-width: 4.5; }
+.map-fix { fill: var(--text-3); }
+.map-mark circle { fill: none; stroke: var(--text); stroke-width: 1.5; }
+.map-mark circle.under { stroke: var(--card-solid); stroke-width: 4; }
+.map-mark text { pointer-events: none; font: 600 11.5px var(--font); fill: var(--text); stroke: var(--card-solid); stroke-width: 3px; paint-order: stroke; }
+.map-zoom { position: absolute; top: 12px; right: 12px; display: flex; flex-direction: column; gap: 6px; }
+.map-zoom button { width: 34px; height: 34px; border: 0; border-radius: 10px; background: var(--card-solid); color: var(--text); box-shadow: var(--elev-pop); font-size: 18px; font-weight: 650; line-height: 1; cursor: pointer; }
+.map-zoom button:disabled { opacity: 0.45; cursor: default; }
+.map-scale, .map-credit { position: absolute; bottom: 8px; font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 8px; background: color-mix(in srgb, var(--card-solid) 88%, transparent); color: var(--text-2); }
+.map-scale { left: 10px; display: flex; align-items: center; gap: 7px; pointer-events: none; font-variant-numeric: tabular-nums; }
+.map-scale i { display: block; height: 5px; border: 1.5px solid var(--text-2); border-top: 0; }
+.map-credit { right: 10px; font-weight: 500; }
+.map-hint { color: var(--text-3); font-size: 12px; margin: 8px 0 0; }
+.map-tiprow { display: flex; align-items: center; gap: 7px; line-height: 1.55; }
+.map-tiprow b { font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.map-tiprow span { color: var(--text-3); font-size: 12px; }
+.map-heatkey { display: flex; align-items: flex-start; gap: 6px 14px; flex-wrap: wrap; color: var(--text-2); font-size: 12.5px; margin: 12px 0 0; }
+.map-heatkey > div { width: 240px; max-width: 100%; }
+.map-heatkey i { display: block; height: 10px; border-radius: 4px; margin-top: 4px; background: linear-gradient(to right, var(--map-heat)); }
+.map-heatkey > div > div { position: relative; height: 18px; font-size: 11px; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.map-heatkey > div > div span { position: absolute; top: 3px; transform: translateX(-50%); white-space: nowrap; }
+@media print { .map-zoom { display: none; } }

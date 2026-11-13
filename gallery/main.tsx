@@ -5,9 +5,9 @@ import { createRoot } from 'react-dom/client';
 import '../styles/tokens.css';
 import '../styles/ui.css';
 import './gallery.css';
-import { Badge, DataBrowser, Delta, Icon, Lanes, PageHead, RangeBar, SearchField, Segmented, Shell, StatTile, ThemeButton, TraceChart, MiniChart, SLOTS, fmtDate, fmtNum, fmtShort, go, href, iso, t, toPoints, useRoute,
+import { Badge, DataBrowser, Delta, HeatKey, HeatMap, Icon, Lanes, PageHead, PathMap, PeriodBars, RangeBar, RankList, SearchField, Segmented, Shell, StatTile, StreetsButton, ThemeButton, TraceChart, MiniChart, YearGrid, SLOTS, fmtDate, fmtNum, fmtShort, go, href, iso, t, toPoints, useRoute, useStreets,
   type IconName, type LaneSpan, type NavGroup, type Period, type Route, type Series } from '../src/ui/index.ts';
-import { TODAY, events, groupColor, installFakeVault, pages, quiet, rainfall, soil, spans, temperature, walks } from './fake.ts';
+import { EVERYWHERE, HOME, KINDS, NEAR, TODAY, byHour, dayPaths, dayPoints, events, fakeTiles, groupColor, heatLines, heatMarks, heatPoints, installFakeVault, monthly, pages, perMonth, perYear, quiet, rainfall, ranked, soil, spans, temperature, walks, yearDays } from './fake.ts';
 
 installFakeVault();
 const fixed = new URLSearchParams(location.search).get('theme');
@@ -15,7 +15,7 @@ const theme = fixed === 'light' || fixed === 'dark' ? fixed : undefined;
 
 const ICONS: IconName[] = ['home', 'trends', 'clock', 'bulb', 'moon', 'heart', 'flask', 'pill', 'scan', 'doc', 'user', 'search', 'sun', 'auto', 'alert', 'pulse', 'steps', 'scale', 'wind', 'visit', 'chevron', 'table', 'rings', 'mind', 'play'];
 const NAV: NavGroup[] = [
-  { label: null, items: [{ path: '/', label: 'Basics', icon: 'home' }, { path: '/charts', label: 'Charts', icon: 'trends' }, { path: '/data', label: 'Table browser', icon: 'table' }] },
+  { label: null, items: [{ path: '/', label: 'Basics', icon: 'home' }, { path: '/charts', label: 'Charts', icon: 'trends' }, { path: '/counts', label: 'Counts and lists', icon: 'visit' }, { path: '/maps', label: 'Maps', icon: 'rings' }, { path: '/data', label: 'Table browser', icon: 'table' }] },
   { label: 'Check', items: [{ path: '/both', label: 'Both themes', icon: 'auto' }, { path: '/custom', label: 'An icon of your own', icon: <Icon><path d="M4 18l6-12 4 8 2-4 4 8z" /></Icon> }] },
 ];
 const LOOK: Record<string, { color: string; icon: IconName }> = { rain: { color: 'var(--s1)', icon: 'wind' }, pages: { color: 'var(--s7)', icon: 'doc' }, temp: { color: 'var(--s2)', icon: 'sun' }, walks: { color: 'var(--s3)', icon: 'steps' }, quiet: { color: 'var(--brand)', icon: 'trends' } };
@@ -28,6 +28,8 @@ function App() {
       railCard={<><b>Made-up data</b>Nothing on these pages comes from a real vault.<a className="button" href={href('/both')}>See both themes</a></>}>
       {route.path === '/' && <Basics route={route} />}
       {route.path === '/charts' && <Charts />}
+      {route.path === '/counts' && <Counts />}
+      {route.path === '/maps' && <Maps />}
       {route.path === '/data' && <DataBrowser route={route} />}
       {route.path === '/both' && <Both route={route} />}
       {route.path === '/custom' && <div className="page"><PageHead title="An icon of your own" sub="An app can pass its own drawing to the rail, on the same 24 by 24 grid" /></div>}
@@ -165,13 +167,81 @@ function Charts() {
   );
 }
 
+/** Counts per period as bars, a year as a grid of days, ranked lists, and lanes whose values each stand for a month. */
+function Counts() {
+  const [picked, setPicked] = useState<string | null>(null);
+  const [kind, setKind] = useState('all');
+  const colors = { 'm-letters': 'var(--s1)', 'm-photos': 'var(--s2)' };
+  const from = t('2021-12-01'), to = t('2026-01-15');
+  return (
+    <div className="page">
+      <PageHead title="Counts and lists" sub="Bars per period, a year of days, ranked lists, and lanes by the month" />
+      <Block title="Bars per period, stacked" note="a colour follows what it stands for">
+        <PeriodBars periods={perYear} series={KINDS} label="Made-up records per year, by kind" />
+      </Block>
+      <Block title="Bars per period, one series" note={picked ? `picked: ${picked}` : 'click a bar'}>
+        <PeriodBars periods={perMonth} series={[KINDS[0]]} height={200} unit={['letter', 'letters']} label="Made-up letters per month" onPick={p => setPicked(p.label)} />
+      </Block>
+      <section className="surface">
+        <div className="surface-head"><h2>A year of days</h2><Segmented label="Colour" value={kind} options={[['all', 'Everything'], ['letters', 'Letters'], ['photos', 'Photos']]} onChange={setKind} /></div>
+        <YearGrid year={2025} days={yearDays} color={kind === 'all' ? undefined : KINDS.find(k => k.key === kind)!.color} onPick={setPicked} />
+      </section>
+      <div className="grid g2">
+        <Block title="Ranked list" note="largest first"><RankList rows={ranked} color="var(--s3)" label="Made-up harvests, largest first" /></Block>
+        <Block title="Ranked list in a fixed order" note="hours of the day"><RankList rows={byHour} color="var(--text-3)" label="Made-up activity by hour of the day" /></Block>
+      </div>
+      <section className="surface" style={{ padding: '20px 10px 14px' }}>
+        <div className="surface-head" style={{ padding: '0 14px' }}><h2>Lanes by the month</h2><span>each value stands for a month; a missing month breaks the line</span></div>
+        <Lanes series={monthly} colors={colors} from={from} to={to} today={to} smoothing={1} showRange={false} period="month" onZoom={() => {}} onRemove={() => {}} />
+      </section>
+    </div>
+  );
+}
+
+/** All movement as heat, and one day's stretches, over nothing or over a street map. The streets here are drawn on the page; nothing is fetched. */
+function Maps() {
+  const [streets, setStreets] = useStreets('gallery.streets');
+  const [area, setArea] = useState('near'), [year, setYear] = useState(''), [focus, setFocus] = useState<string | null>(null), [picked, setPicked] = useState('');
+  const lines = useMemo(() => heatLines.filter(l => !year || String(l.year) === year), [year]);
+  return (
+    <div className="page">
+      <PageHead title="Maps" sub="A made-up island. The street map is off until switched on, and here it is drawn on the page.">
+        <StreetsButton on={streets} onChange={setStreets} />
+      </PageHead>
+      <section className="surface">
+        <div className="surface-head"><h2>All movement, as heat</h2>
+          <div className="toolbar">
+            <Segmented label="Show" value={area} options={[['near', 'Around home'], ['all', 'Everything']]} onChange={setArea} />
+            <Segmented label="Period" value={year} options={[['', 'All of it'], ['2023', '2023'], ['2024', '2024'], ['2025', '2025']]} onChange={setYear} />
+          </div>
+        </div>
+        <HeatMap lines={lines} points={heatPoints} marks={heatMarks} fit={area === 'near' ? NEAR : EVERYWHERE} streets={streets} tileUrl={fakeTiles} label="Made-up walks, coloured by how often each street was walked"
+          spot={(lat, lng, mpp) => (mpp > 60 ? null : { title: 'Around here', rows: [{ value: `${Math.abs(lat - HOME.lat) < 0.004 && Math.abs(lng - HOME.lng) < 0.006 ? 'Near' : 'Away from'}`, label: 'home' }, { label: 'Click to pick this spot' }], pick: () => setPicked(`${lat.toFixed(4)}, ${lng.toFixed(4)}`) })} />
+        <HeatKey caption="Times a spot was walked" />
+        {picked && <p className="muted small" style={{ margin: '8px 0 0' }}>Picked: {picked}</p>}
+      </section>
+      <section className="surface">
+        <div className="surface-head"><h2>One day's stretches</h2><span>hover a line or a row and they light up together</span></div>
+        <div className="grid split">
+          <PathMap paths={dayPaths} points={dayPoints} marks={[{ ...HOME, label: 'Home', fit: true }]} focus={focus} onFocus={setFocus} streets={streets} tileUrl={fakeTiles} quiet label="Four made-up stretches of one day" />
+          <div className="table-wrap"><table>
+            <thead><tr><th>Starts</th><th className="num">Length</th><th>Moving</th></tr></thead>
+            <tbody>{dayPaths.map(p => <tr key={p.id} onPointerEnter={() => setFocus(p.id)} onPointerLeave={() => setFocus(null)} style={focus === p.id ? { background: 'var(--fill)' } : undefined}>
+              <td><span className="legend"><span><i className="dot" style={{ background: p.color }} />{p.tip!.title.slice(0, 5)}</span></span></td><td className="num">{p.still ? '–' : p.tip!.rows[0].value}</td><td>{p.tip!.rows[0].label}</td></tr>)}</tbody>
+          </table></div>
+        </div>
+      </section>
+    </div>
+  );
+}
+
 /** Daylight and Night side by side: the same page twice, each held to one theme. */
 function Both({ route }: { route: Route }) {
   const page = route.q.get('page') ?? '/';
   return (
     <div className="page">
       <PageHead title="Both themes" sub="The same page in Daylight and in Night. Each is chosen, not inverted from the other.">
-        <Segmented label="Page" value={page} options={[['/', 'Basics'], ['/charts', 'Charts'], ['/data', 'Table browser']]} onChange={p => go('/both', { page: p }, true)} />
+        <Segmented label="Page" value={page} options={[['/', 'Basics'], ['/charts', 'Charts'], ['/counts', 'Counts and lists'], ['/maps', 'Maps'], ['/data', 'Table browser']]} onChange={p => go('/both', { page: p }, true)} />
       </PageHead>
       <div className="g-both">
         {(['light', 'dark'] as const).map(th => <iframe key={th + page} title={th === 'light' ? 'Daylight' : 'Night'} src={`${location.pathname}?theme=${th}#${page}`} />)}

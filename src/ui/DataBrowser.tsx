@@ -7,14 +7,14 @@ import { go, href, type Route } from './lib/router.ts';
 import { PageHead, Segmented } from './components.tsx';
 
 interface Column { name: string; type: string; blob: boolean }
-/** `db` is given when the vault has several databases; `onScreen` when the app says which tables its screens read. */
-interface Table { name: string; kind: 'table' | 'view'; rows: number | null; columns: Column[]; time: string | null; first: string | null; last: string | null; onScreen?: boolean; db?: string }
+/** `db` is given when the vault has several databases; `onScreen` when the app says which tables its screens read; `hidden` and `about` when the app keeps columns off the screen or says what a table holds. */
+interface Table { name: string; kind: 'table' | 'view'; rows: number | null; columns: Column[]; time: string | null; first: string | null; last: string | null; onScreen?: boolean; db?: string; hidden?: string[]; about?: string }
 type Cell = string | number | null | { t: string; n: number } | { b: number };
 interface Page { missing?: boolean; table: Table; total: number; offset: number; rows: Cell[][] }
 type Show = 'all' | 'table' | 'view' | 'unseen';
-/** Where the browser lives in the app and which routes it asks. */
-interface Place { path: string; api: string; title: string }
-const PlaceContext = createContext<Place>({ path: '/data', api: '/api/data', title: 'All data' });
+/** Where the browser lives in the app, which routes it asks, and what the app calls each database. */
+interface Place { path: string; api: string; title: string; names: Record<string, string> }
+const PlaceContext = createContext<Place>({ path: '/data', api: '/api/data', title: 'All data', names: {} });
 
 const PAGE = 100;
 const count = (n: number | null) => (n == null ? '–' : n.toLocaleString('en-US'));
@@ -25,18 +25,19 @@ const unseen = (t: Table) => t.kind === 'table' && t.onScreen === false;
 const same = (t: Table, name: string | null, db: string | null) => t.name === name && (!db || t.db === db);
 const at = (t: Table): Record<string, string> => (t.db ? { t: t.name, db: t.db } : { t: t.name });
 
-/** Every table and view in the vault, and any page of any one of them. `path` is the screen's own route and `api` the route that lists the tables; rows are asked from `api` + "/rows". */
-export function DataBrowser({ route, path = '/data', api = '/api/data', title = 'All data' }: { route: Route; path?: string; api?: string; title?: string }) {
+/** Every table and view in the vault, and any page of any one of them. `path` is the screen's own route and `api` the route that lists the tables; rows are asked from `api` + "/rows".
+ *  `names` gives a database a plainer name than the one it is opened under; any database not in it keeps its own. */
+export function DataBrowser({ route, path = '/data', api = '/api/data', title = 'All data', names = {} }: { route: Route; path?: string; api?: string; title?: string; names?: Record<string, string> }) {
   const { data: tables } = useApi<Table[]>(api);
   const name = route.q.get('t');
   if (!tables) return <><PageHead title={title} /><p className="muted">Counting every table…</p></>;
   const table = name ? tables.find(t => same(t, name, route.q.get('db'))) : undefined;
   if (name && !table) return <div className="page"><PageHead title={title} /><section className="surface empty">There is no table called {name}. <a href={href(path)}>See every table</a></section></div>;
-  return <PlaceContext value={{ path, api, title }}>{table ? <Rows table={table} route={route} /> : <Tables tables={tables} route={route} />}</PlaceContext>;
+  return <PlaceContext value={{ path, api, title, names }}>{table ? <Rows table={table} route={route} /> : <Tables tables={tables} route={route} />}</PlaceContext>;
 }
 
 function Tables({ tables, route }: { tables: Table[]; route: Route }) {
-  const { path, title } = useContext(PlaceContext);
+  const { path, title, names } = useContext(PlaceContext);
   const show = (route.q.get('show') as Show) || 'all', db = route.q.get('db');
   const [find, setFind] = useState('');
   const f = find.trim().toLowerCase();
@@ -59,14 +60,14 @@ function Tables({ tables, route }: { tables: Table[]; route: Route }) {
       </section>
       <section className="surface workbar">
         <input className="textfield" type="search" value={find} onChange={e => setFind(e.target.value)} placeholder="Find a table or a column" aria-label="Find a table or a column" style={{ width: 260 }} />
-        {dbs.length > 1 && <Segmented label="Database" value={db ?? ''} options={[['', 'All'], ...dbs.map(d => [d, d] as [string, string])]} onChange={d => go(path, { db: d || undefined, show: show === 'all' ? undefined : show }, true)} />}
+        {dbs.length > 1 && <Segmented label="Database" value={db ?? ''} options={[['', 'All'], ...dbs.map(d => [d, names[d] ?? d] as [string, string])]} onChange={d => go(path, { db: d || undefined, show: show === 'all' ? undefined : show }, true)} />}
         <Segmented label="Show" value={show} options={[['all', 'All'], ['table', 'Tables'], ['view', 'Views'], ...(tracked ? [['unseen', 'Not on any screen'] as [Show, string]] : [])]} onChange={s => go(path, { db: db ?? undefined, show: s === 'all' ? undefined : s }, true)} />
       </section>
       <section className="surface">
         <div className="data-head"><span>Table</span><span className="r">Rows</span><span>Covers</span><span /></div>
         {list.map(t => (
           <a key={(t.db ?? '') + '/' + t.name} className="data-row" href={href(path, at(t))}>
-            <span className="what"><b>{t.name}</b>{t.kind === 'view' && <em>view</em>}{dbs.length > 1 && <em>{t.db}</em>}<span className="cols">{t.columns.map(c => c.name).join(' · ')}</span></span>
+            <span className="what"><b>{t.name}</b>{t.kind === 'view' && <em>view</em>}{dbs.length > 1 && <em>{names[t.db ?? ''] ?? t.db}</em>}<span className="cols">{t.about ? `${t.about} · ` : ''}{t.columns.map(c => c.name).join(' · ')}</span></span>
             <span className="n">{count(t.rows)}<i style={{ width: `${t.rows ? Math.max(4, (Math.log10(t.rows + 1) / most) * 100) : 0}%` }} /></span>
             <span className="when">{covers(t.first, t.last)}</span>
             {unseen(t) ? <span className="data-tag">Not on any screen</span> : <span />}
@@ -79,7 +80,7 @@ function Tables({ tables, route }: { tables: Table[]; route: Route }) {
 }
 
 function Rows({ table, route }: { table: Table; route: Route }) {
-  const { path, api, title } = useContext(PlaceContext);
+  const { path, api, title, names } = useContext(PlaceContext);
   const offset = Math.max(0, Number(route.q.get('o')) || 0);
   const sort = route.q.get('sort') ?? '', dir = route.q.get('dir') === 'desc' ? 'desc' : 'asc', q = route.q.get('q') ?? '';
   const [typed, setTyped] = useState(q);
@@ -99,9 +100,10 @@ function Rows({ table, route }: { table: Table; route: Route }) {
   const numeric = table.columns.map((c, i) => /INT|REAL|NUM|DOUBLE|FLOAT/.test(c.type) || (!c.type && !!page?.rows.length && page.rows.every(r => r[i] == null || typeof r[i] === 'number')));
   return (
     <div className="page">
-      <PageHead title={table.name} sub={[table.db, table.kind === 'view' ? 'View' : 'Table', `${count(table.rows)} rows`, `${table.columns.length} columns`, covers(table.first, table.last)].filter(Boolean).join(' · ')}>
+      <PageHead title={table.name} sub={[table.db && (names[table.db] ?? table.db), table.kind === 'view' ? 'View' : 'Table', `${count(table.rows)} rows`, `${table.columns.length} columns`, covers(table.first, table.last), table.hidden?.length ? `not shown: ${table.hidden.join(', ')}` : ''].filter(Boolean).join(' · ')}>
         <a className="chipbtn" href={href(path)}>{`‹ ${title}`}</a>
       </PageHead>
+      {table.about && <p className="muted" style={{ margin: '-10px 0 0' }}>{table.about}</p>}
       <section className="surface workbar">
         <input className="textfield" type="search" value={typed} onChange={e => setTyped(e.target.value)} placeholder="Rows containing…" aria-label="Show rows containing" style={{ width: 260 }} />
         <div className="pager" aria-live="polite">

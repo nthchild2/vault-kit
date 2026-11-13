@@ -9,11 +9,16 @@ import { cached } from './memo.ts';
 
 type Row = Record<string, unknown>;
 export interface DataColumn { name: string; type: string; blob: boolean }
-/** `onScreen` is given when the app says which tables its screens read; `db` when the vault has several databases. */
-export interface DataTable { name: string; kind: 'table' | 'view'; rows: number | null; columns: DataColumn[]; time: string | null; first: string | null; last: string | null; onScreen?: boolean; db?: string }
+/** `onScreen` is given when the app says which tables its screens read; `db` when the vault has several databases;
+ *  `hidden` names the columns the app keeps off the screen, and `about` is the app's own line on what the table holds. */
+export interface DataTable { name: string; kind: 'table' | 'view'; rows: number | null; columns: DataColumn[]; time: string | null; first: string | null; last: string | null; onScreen?: boolean; db?: string; hidden?: string[]; about?: string }
 export interface DataOptions {
   /** Whether a screen of the app reads this table or view. With it, the browser can point out the tables no screen shows yet. */
   usedBy?: (table: string) => boolean;
+  /** Columns to keep off the screen, such as the bulky original of each record. A hidden column is never read, listed, searched or sorted by; the table only says that it is there. */
+  hide?: (column: string, table: string, db: string) => boolean;
+  /** One line on what a table holds, in plain words. */
+  describe?: (table: string, db: string) => string | undefined;
 }
 /** A cell is the value itself, or for long text `{ t: first part, n: full length }`, or for binary data `{ b: bytes }`. */
 export type DataCell = string | number | null | { t: string; n: number } | { b: number };
@@ -39,7 +44,7 @@ export function dataTables(v: Vault, options: DataOptions = {}): DataTable[] {
   return names.length === 1 ? tablesOf(v, names[0], options, false) : names.flatMap(db => tablesOf(v, db, options, true));
 }
 
-function tablesOf(v: Vault, dbName: string, { usedBy: readElsewhere }: DataOptions, named: boolean): DataTable[] {
+function tablesOf(v: Vault, dbName: string, { usedBy: readElsewhere, hide, describe }: DataOptions, named: boolean): DataTable[] {
   return cached(v, `data:tables:${dbName}`, () => {
     const db = v.dbs[dbName];
     const master = db.prepare("SELECT name, type, sql FROM sqlite_master WHERE type IN ('table','view') AND name NOT LIKE 'sqlite_%' ORDER BY name").all() as { name: string; type: 'table' | 'view'; sql: string | null }[];
@@ -54,7 +59,8 @@ function tablesOf(v: Vault, dbName: string, { usedBy: readElsewhere }: DataOptio
     const kept = v.cache.prepare('SELECT value FROM kit_kept WHERE key=? AND stamp=?').get(`data_tables:${dbName}`, v.stamp) as { value: string } | undefined;
     const counted: Record<string, Counted> = kept ? JSON.parse(kept.value) : {};
     const tables = master.filter(m => !indexes.some(i => m.name === i || m.name.startsWith(i + '_'))).map(m => {
-      const columns = columnsOf(db, m.name);
+      const every = columnsOf(db, m.name), hidden = hide ? every.filter(c => hide(c.name, m.name, dbName)).map(c => c.name) : [];
+      const columns = hidden.length ? every.filter(c => !hidden.includes(c.name)) : every;
       const names = columns.map(c => c.name);
       const time = (basis.get(m.name) && names.includes(basis.get(m.name)!) ? basis.get(m.name)! : TIME_NAMES.find(n => names.includes(n))) ?? null;
       if (!counted[m.name]) {
@@ -72,6 +78,9 @@ function tablesOf(v: Vault, dbName: string, { usedBy: readElsewhere }: DataOptio
       // a table counts as on a screen when a screen reads it, or reads a view built on it
       if (readElsewhere) table.onScreen = readElsewhere(m.name) || master.some(o => o.type === 'view' && readElsewhere(o.name) && new RegExp(`\\b(?:FROM|JOIN)\\s+"?${m.name}\\b`, 'i').test(o.sql ?? ''));
       if (named) table.db = dbName;
+      if (hidden.length) table.hidden = hidden;
+      const about = describe?.(m.name, dbName);
+      if (about) table.about = about;
       return table;
     });
     if (!kept) v.cache.prepare('INSERT OR REPLACE INTO kit_kept VALUES (?, ?, ?)').run(`data_tables:${dbName}`, v.stamp, JSON.stringify(counted));
