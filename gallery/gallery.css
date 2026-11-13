@@ -1,0 +1,10 @@
+/* Styles for the gallery pages only. Nothing here ships to an app. */
+.g-row { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; margin: 8px 0 18px; }
+.g-row:last-child { margin-bottom: 0; }
+.g-swatch { display: inline-flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.g-swatch i { width: 28px; height: 28px; border-radius: 9px; box-shadow: inset 0 0 0 1px var(--line-2); }
+.g-icons { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 14px 8px; }
+.g-icons span { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 11.5px; color: var(--text-3); }
+.g-both { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.g-both iframe { width: 100%; height: calc(100vh - 150px); min-height: 520px; border: 0; border-radius: 20px; box-shadow: var(--elev), 0 0 0 1px var(--line-2); }
+@media (max-width: 900px) { .g-both { grid-template-columns: 1fr; } }
