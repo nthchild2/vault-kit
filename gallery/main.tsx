@@ -70,6 +70,16 @@ function Basics({ route }: { route: Route }) {
           <div className="g-icons">{ICONS.map(n => <span key={n}><Icon name={n} />{n}</span>)}</div>
         </Block>
       </div>
+      <Block title="Facts in a line" note="chips, a split bar, a label">
+        <div className="stack">
+          <div className="factchips"><span className="factchip">Beds: <b>4</b></span><span className="factchip">Last watered: <b>{fmtDate(TODAY)}</b></span><span className="factchip">Rain this month: <b>42 mm</b></span></div>
+          <div className="stackbar" role="img" aria-label="Time in the garden: 50% weeding, 30% watering, 20% harvesting">
+            <i style={{ flex: 50, background: 'var(--s1)' }} /><i style={{ flex: 30, background: 'var(--s3)' }} /><i style={{ flex: 20, background: 'var(--s4)' }} />
+          </div>
+          <div className="legend"><span><i className="swatch" style={{ background: 'var(--s1)' }} />Weeding 50%</span><span><i className="swatch" style={{ background: 'var(--s3)' }} />Watering 30%</span><span><i className="swatch" style={{ background: 'var(--s4)' }} />Harvesting 20%</span></div>
+          <span className="rowlabel"><Badge icon="steps" color="var(--s3)" />A label with its badge</span>
+        </div>
+      </Block>
       <Block title="Controls">
         <div className="stack">
           <div className="toolbar"><a className="button" href={href('/')}>Main action</a><button className="button quiet">Quiet action</button><button className="iconbtn" aria-label="Icon button"><Icon name="bulb" /></button>
