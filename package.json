@@ -1,6 +1,6 @@
 {
   "name": "vault-kit",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "private": true,
   "description": "One design and one read-only server core for local, private viewers of a personal data vault.",
   "type": "module",
